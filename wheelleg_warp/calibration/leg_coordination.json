@@ -1,0 +1,43 @@
+{
+  "status": "passed_nominal_design_only",
+  "stiffness_Nm_rad": 3.209619222843685,
+  "damping_Nm_s_rad": 1.13412618245289,
+  "ramp_s": 0.1,
+  "endpoint_modes": [
+    {
+      "lengths_m": [
+        0.3,
+        0.3
+      ],
+      "potential_curvature_Nm_per_rad": [
+        -3.2096191944219754,
+        -3.209619222843685
+      ],
+      "mode_inertia_kg_m2": [
+        0.10018651119632774,
+        0.10018651033202396
+      ],
+      "rolling_velocity_residual": 1.4229813646848832e-09
+    },
+    {
+      "lengths_m": [
+        0.3,
+        0.2759486685875782
+      ],
+      "potential_curvature_Nm_per_rad": [
+        -3.082975798207599,
+        -3.082975752022321
+      ],
+      "mode_inertia_kg_m2": [
+        0.0946008246441511,
+        0.09460082372376422
+      ],
+      "rolling_velocity_residual": 1.5204459774542656e-09
+    }
+  ],
+  "rationale": "Added stiffness cancels largest nominal differential gravity curvature;retain existing restoring feedback;critical damping request for this nominal added mode",
+  "limits": "Smooth-cylinder contact approximation,local mode only;not a nonlinear stability or exact-mesh guarantee",
+  "physical_steps": 0,
+  "learning_updates": 0,
+  "source_sha256": "32b0a7ae7a25a74d15d484eb118c015078b014c3a95cd49e05379dda73b9f56e"
+}

@@ -1,0 +1,17 @@
+{
+  "classic_ground_design.npz": {
+    "source": "wheelleg_warp/results/multiskill_execution/round047_low_stance_control_20261020/initialization_design.npz",
+    "sha256": "e590ee374757055610d6946abb907db311fad6631ebf10c4e5e7f812115b6407"
+  },
+  "leg_coordination.json": {
+    "source": "wheelleg_warp/results/multiskill_execution/round114_asymmetric_preparation_20261023/coordination_design.json",
+    "sha256": "5a65f7ec0753ffc12d64bdc73404c59e7f91be8cd8b26c10306039a2bc53557b"
+  },
+  "official_crouch_design.npz": {
+    "base": "classic_ground_design.npz",
+    "additional_leg_length_m": 0.115,
+    "design_model": "wheelleg_warp.autonomy.check_rounded_classic.nominal_dynamics_spec",
+    "method": "rm_controller.design_controller(model, (.115,.15)); .15 node matches the frozen reference exactly; prepend .115 only",
+    "sha256": "eef1866f0eb9c318f100bf5590ba128de5ac76b3eb3a92f4ec20b2c038b7303f"
+  }
+}
