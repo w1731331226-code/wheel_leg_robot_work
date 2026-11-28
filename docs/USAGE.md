@@ -2,29 +2,37 @@
 
 ## 安装环境
 
-建议使用 Ubuntu、Python 3.10 和 GCC/G++（运行时编译轮胎支撑查询）。有 NVIDIA 显卡时可以启用 Warp CUDA 雷达，MuJoCo 物理求解仍在 CPU 上。Windows 可用 WSL2 运行以下 Linux 命令，图形窗口需要 WSLg。原生 Windows 涉及入口文件锁、编译器和窗口后端的适配。
+在 Windows 10 或 11 上，推荐使用 WSL2 Ubuntu。首次设置参考[微软 WSL 图形应用指南](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps)。仓库和场地包解压到 WSL 的 Linux 主目录下，可避免跨 Windows 文件系统频繁读取网格。以下以 Ubuntu 22.04 和 Python 3.10 为例。
 
 ```bash
-git clone --branch batch8-final https://github.com/w1731331226-code/wheel_leg_robot_work.git
+sudo apt update
+sudo apt install -y git curl zstd python3-venv g++ libgl1 libglfw3 libegl1 \
+  python3-gi gir1.2-gtk-3.0
+cd ~
+git clone https://github.com/w1731331226-code/wheel_leg_robot_work.git
 cd wheel_leg_robot_work
-python3.10 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
 export PYTHONPATH=.:wheelleg_ppo/tools
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 ```
 
-在 GPU 路径中另外安装 `warp-lang==1.17.0`，并确认当前环境的 NVIDIA 驱动可用。可通过 `nvidia-smi` 检查驱动。批末对照使用 CUDA 雷达和 EGL；无 CUDA 时可省去 `--cuda` 使用 CPU 雷达，运行速度和结果可能有差异。在支持 EGL 的 Linux 环境可设 `MUJOCO_GL=egl` 运行离屏相机；桌面默认可使用 GLFW。
+CPU 雷达是启动示例的默认路径，无需 NVIDIA 显卡。若用 Warp CUDA 雷达，确认 WSL 能通过 `nvidia-smi` 看到显卡，安装 `warp-lang==1.17.0` 后加 `--cuda`。MuJoCo 物理仍在 CPU 上。原批末使用 CUDA 雷达和 EGL，在支持 EGL 的环境可设 `MUJOCO_GL=egl`。WSLg 桌面示例使用默认 GLFW。
 
-## 导入官方场地
+## 下载运行场地
 
-需要已有论文项目中的生成场地资源。若在另一台电脑上运行，先把原工作区中的 `wheelleg_warp/research/robomaster_2026_official/` 场地目录复制过来。它应包含精简预览的 XML/MJB、基础网格、v8/v9/v10 碰撞缓存、compact_v2 配置、按层地形先验及路面三角网格。官方 [CAD 发布帖](https://bbs.robomaster.com/article/814728) 提供 STEP 原件，现有运行缓存需通过原工作区取得。核心发布不分发官方 CAD 或研究场地缓存。
+从[第八批 Release](https://github.com/w1731331226-code/wheel_leg_robot_work/releases/tag/batch8-v1)下载场地包及校验文件，在仓库根目录执行：
 
 ```bash
-python tools/import_field.py /path/to/original/wheel_leg_robot_work
+assets=https://github.com/w1731331226-code/wheel_leg_robot_work/releases/download/batch8-v1
+curl -fL --retry 3 -O "$assets/rmuc2026-field-batch8.tar.zst"
+curl -fL --retry 3 -O "$assets/rmuc2026-field-batch8.sha256"
+sha256sum -c rmuc2026-field-batch8.sha256 && tar --zstd -xf rmuc2026-field-batch8.tar.zst
 ```
 
-导入会复制运行需要的资源并把 XML 路径指向本目录。移动目录后重新导入。场地和输出都位于 Git 忽略路径中。
+压缩包内有官方 v10 场地的运行网格、碰撞场景和地形先验，也附带训练缓存 compact_v2。解压目录为 `wheelleg_warp/research/robomaster_2026_official/`，XML 资源使用相对路径。若你已有本地生成场地，也可以使用 `python tools/import_field.py /path/to/original/wheel_leg_robot_work`。原场地由 [RoboMaster 官方发布](https://bbs.robomaster.com/article/814728)，运行包内的 `FIELD-ASSETS.txt` 记录来源。
 
 ## 规划和控制
 
@@ -32,15 +40,15 @@ python tools/import_field.py /path/to/original/wheel_leg_robot_work
 
 ```bash
 python tools/run_batch8.py plan --case 3
-MUJOCO_GL=egl python tools/run_batch8.py navigate --case 3 --output runs/fly --cuda
+python tools/run_batch8.py navigate --case 3 --output runs/fly
 # 也可发布自己的可达起终点
-MUJOCO_GL=egl python tools/run_batch8.py navigate \
-  --start -2.425 -5.375 --goal 9.025 -3.775 --output runs/custom --cuda
+python tools/run_batch8.py navigate \
+  --start -2.425 -5.375 --goal 9.025 -3.775 --output runs/custom
 ```
 
 `--case` 可选 1–5，默认 3。入口会检查权重指纹，使用记录的动作种子 1703。机器人当前位置由仿真初始化，路线技能决策用雷达、IMU、编码器和 CAD 先验。底层每 0.5 ms 仿真时间执行一次，电机限幅、真实接触与物理稳定约束仍生效。路径长度是在当前候选图上比较得到。
 
-实时窗口可从第二个终端打开。在 Ubuntu 安装 `python3-gi` 和 `gir1.2-gtk-3.0` 后运行：
+实时窗口可从第二个终端打开。进入仓库根目录后运行：
 
 ```bash
 /usr/bin/python3 -m wheelleg_warp.research.robomaster_2026_official.view_training runs/fly
@@ -51,7 +59,7 @@ MUJOCO_GL=egl python tools/run_batch8.py navigate \
 ## 复现批末对照
 
 ```bash
-MUJOCO_GL=egl python tools/run_batch8.py compare --output runs/batch8-compare --cuda
+python tools/run_batch8.py compare --output runs/batch8-compare
 /usr/bin/python3 -m wheelleg_warp.research.robomaster_2026_official.view_training runs/batch8-compare
 ```
 

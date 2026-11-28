@@ -1,6 +1,7 @@
 """Install existing RMUC 2026 runtime assets into this checkout."""
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 from xml.etree import ElementTree
@@ -26,7 +27,7 @@ DATA = [
 ]
 
 
-def install(source, destination):
+def install(source, destination, *, portable=False):
     if source == destination:
         raise ValueError("Select the original workspace as source, not this checkout.")
     files = set(DATA)
@@ -49,7 +50,8 @@ def install(source, destination):
         meshdir = compiler.attrib.get("meshdir", "")
         relative_dir = suffix(meshdir) if Path(meshdir).is_absolute() else Path(relative).parent / meshdir
         if meshdir:
-            compiler.set("meshdir", str(destination / relative_dir))
+            path = os.path.relpath(relative_dir, Path(relative).parent) if portable else destination / relative_dir
+            compiler.set("meshdir", Path(path).as_posix())
         for element in tree.iter():
             value = element.get("file")
             if not value:
@@ -57,7 +59,8 @@ def install(source, destination):
             asset = Path(value)
             if asset.is_absolute():
                 asset = suffix(value)
-                element.set("file", str(destination / asset))
+                path = os.path.relpath(asset, relative_dir) if portable else destination / asset
+                element.set("file", Path(path).as_posix())
             else:
                 asset = relative_dir / asset
             files.add(asset.as_posix())
