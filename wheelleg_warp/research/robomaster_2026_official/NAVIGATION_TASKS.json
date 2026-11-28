@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "date": "2026-11-14",
+  "coordinate_frame": "Original CAD metres; apply world_registration.json for simulation",
+  "required_exclusions": [
+    "43_degree_slope",
+    "multi_step_staircase",
+    "standalone_detour",
+    "artificial_bottomless_gap"
+  ],
+  "tasks": [
+    {
+      "id": "fortress_navigation",
+      "name": "堡垒上下坡导航",
+      "waypoints_cad_xy_m": [
+        [
+          -9.0,
+          1.625
+        ],
+        [
+          -7.4,
+          1.625
+        ],
+        [
+          -5.8,
+          1.625
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "slope_compensation",
+        "smooth_transition"
+      ],
+      "nominal_slope_deg": 20,
+      "official_geometry": "figure4-26; CADparts151/152",
+      "verified_feature": "Platform top150mm above adjacent ground from exact CAD rays",
+      "route_status": "Fortress slope traversed in the nominal and seeded fortress-to-highland runs.",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    },
+    {
+      "id": "highland23_navigation",
+      "name": "23度侧坡进入高地",
+      "waypoints_cad_xy_m": [
+        [
+          -4.8224454090549,
+          4.836252314714683
+        ],
+        [
+          -5.925000000000001,
+          5.525
+        ],
+        [
+          -7.027554590945101,
+          6.213747685285318
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "slope_compensation"
+      ],
+      "nominal_slope_deg": 23,
+      "official_geometry": "figure4-27; CADpart322",
+      "excluded_approach": "43degree flank is not a required route",
+      "route_status": "23 degree slope reached in the nominal and seeded fortress-to-highland runs.",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    },
+    {
+      "id": "central_highland_navigation",
+      "name": "公路至中央高地导航",
+      "waypoints_cad_xy_m": [
+        [
+          -1.2,
+          -4.4
+        ],
+        [
+          -1.2,
+          -3.5
+        ],
+        [
+          -1.2,
+          -2.3
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "slope_compensation"
+      ],
+      "nominal_slope_deg": 10.5,
+      "official_geometry": "figure4-28; CADparts314/82",
+      "start_support": "Original raised road surface, not a reset onto invisible floor",
+      "route_status": "Central highland slope traversed without resets in platform-highland-tunnel runs.",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false,
+      "start_adjustment": "Move the initial pose 0.2m forward on the same original raised road to remove overlap with CAD162; original slope and endpoint unchanged. Old candidate and invalid run remain archived."
+    },
+    {
+      "id": "road_underpass_navigation",
+      "name": "公路下低净空通行",
+      "waypoints_cad_xy_m": [
+        [
+          0.35,
+          -4.35
+        ],
+        [
+          0.925,
+          -4.35
+        ],
+        [
+          1.7,
+          -4.35
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "lower_body",
+        "smooth_transition"
+      ],
+      "official_geometry": "CADroof170 and floor/PVC6/230; exact clear opening must govern posture",
+      "geometry_caveat": "Approach begins beside a low ramp toe; full robot swept-volume check pending",
+      "route_status": "Original 246 mm passage traversed in platform-highland-tunnel runs.",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    },
+    {
+      "id": "official_fly_ramp_navigation",
+      "name": "官方飞坡跨越导航",
+      "waypoints_cad_xy_m": [
+        [
+          -2.2,
+          -5.3
+        ],
+        [
+          -0.8,
+          -5.3
+        ],
+        [
+          0.6,
+          -5.3
+        ],
+        [
+          2.2,
+          -5.3
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "ramp_approach",
+        "forward_jump",
+        "landing_recovery"
+      ],
+      "nominal_slope_deg": 17,
+      "official_geometry": "figure4-38; CADparts159-163 and far road323",
+      "gully": "Original lower ground retained; no artificial bottomless gap",
+      "route_status": "CAD-located candidate; swept-volume and physical traversal pending",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    },
+    {
+      "id": "undulating_road_navigation",
+      "name": "70mm起伏路段连续导航",
+      "waypoints_cad_xy_m": [
+        [
+          -9.34119853,
+          -4.826110005
+        ],
+        [
+          -7.5379871650000005,
+          -4.826110005
+        ],
+        [
+          -5.7347758,
+          -4.826110005
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "leg_posture_adaptation",
+        "continuous_terrain_tracking"
+      ],
+      "official_geometry": "RulesV2.2.0 section4.4.1 figures4-36/4-37; CAD153 and symmetric181",
+      "nominal_bump_height_m": 0.07,
+      "nominal_bump_pitch_m": 0.24,
+      "not_multilevel_staircase": true,
+      "user_explicitly_retained": true,
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false,
+      "route_status": "V31 completed all five initial headings on full CAD with simulated road friction 1.1; see NAVIGATION_STATUS.json.",
+      "evaluation": [
+        "whole_section_completed",
+        "total_time",
+        "speed_continuity",
+        "body_pitch_roll",
+        "wheel_support_and_slip",
+        "leg_coordination"
+      ]
+    },
+    {
+      "id": "highland_low_threshold_navigation",
+      "name": "中央高地东缘单门槛及落差通行",
+      "waypoints_cad_xy_m": [
+        [
+          2.18,
+          2.1
+        ],
+        [
+          3.05,
+          2.1
+        ],
+        [
+          3.78,
+          2.1
+        ],
+        [
+          4.13,
+          2.1
+        ],
+        [
+          4.46,
+          2.1
+        ]
+      ],
+      "transit_entry_cad_xy_m": [
+        2.33,
+        2.1
+      ],
+      "start_surface_part_id": 82,
+      "required_skills": [
+        "rolling",
+        "assisted_threshold_hop",
+        "descent_recovery"
+      ],
+      "official_geometry": "Original exposed CAD82 to CAD1. Three tracks at y=1.85, 2.10, 2.35 m show a 44.2mm rise followed by a 149.9mm drop. The drop and the narrow crest remain in the task.",
+      "route_status": "Assisted crossing and bilateral stop on the lower shelf verified from shelf-stop v5 trajectory.",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    },
+    {
+      "id": "raised_road_platform_navigation",
+      "name": "跃上原图公路200mm垂直台面",
+      "waypoints_cad_xy_m": [
+        [
+          -5.55,
+          -1.05
+        ],
+        [
+          -5.55,
+          -3.0
+        ],
+        [
+          -5.55,
+          -4.1
+        ],
+        [
+          -5.55,
+          -4.75
+        ]
+      ],
+      "required_skills": [
+        "rolling",
+        "forward_jump",
+        "top_landing",
+        "recovery"
+      ],
+      "official_geometry": "CAD6 floor and CAD314 top; measured 0.200068m vertical rise; original road has a near-vertical front",
+      "sensor_policy": "preloaded_official_map_plus_live_lidar",
+      "route_status": "Physical takeoff and supported landing on CAD314 verified in platform-highland-tunnel runs.",
+      "inspection_motion": false,
+      "independent_detour_task": false
+    }
+  ],
+  "combined_mission": "official_full_field_navigation links all eight task regions in one simulation. See full_field_route.json for the CAD route and NAVIGATION_STATUS.json for actual runs.",
+  "evaluation": [
+    "completion",
+    "total_physical_time_including_preparation",
+    "transition_continuity",
+    "stability",
+    "mechanical_work"
+  ],
+  "qualification_claim": false
+}

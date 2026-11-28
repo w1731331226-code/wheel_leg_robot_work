@@ -1,0 +1,395 @@
+{
+  "method": "M",
+  "routes": [
+    "point_goal_navigation"
+  ],
+  "episodes": 24,
+  "validation_route": "point_goal_navigation",
+  "held_out_complete_route": "official_full_field_navigation",
+  "learning_rate": 0.0003,
+  "ratio_clip": 0.2,
+  "gradient_clip": 0.5,
+  "training_seed": 0,
+  "wave_yaw_offsets_deg": [
+    0,
+    -1,
+    1,
+    -2,
+    2,
+    0
+  ],
+  "slope_impulse_seed_start": 20,
+  "policy_led": true,
+  "ppo_epochs": 6,
+  "minibatch": 128,
+  "action_distribution": "route_branch_and_forward_speed_v3",
+  "threshold_runup_accel_m_s2": [
+    0.8,
+    1.5
+  ],
+  "threshold_straighten_distance_m": [
+    0.35,
+    1.2
+  ],
+  "final_comparison": {
+    "routes": [
+      "holdout_goal_1",
+      "holdout_goal_2",
+      "holdout_goal_3",
+      "holdout_goal_4",
+      "holdout_goal_5"
+    ],
+    "arms": [
+      "rule",
+      "initial",
+      "trained"
+    ],
+    "policy_seeds": [
+      1703
+    ],
+    "slope_impulse_seed": 101,
+    "goal_cases": {
+      "holdout_goal_1": {
+        "spawn_cad_xy": [
+          -10.175,
+          7.125
+        ],
+        "goal_cad_xy": [
+          10.275,
+          -2.225
+        ]
+      },
+      "holdout_goal_2": {
+        "spawn_cad_xy": [
+          1.075,
+          -2.325
+        ],
+        "goal_cad_xy": [
+          -9.975,
+          5.525
+        ]
+      },
+      "holdout_goal_3": {
+        "spawn_cad_xy": [
+          -2.425,
+          -5.375
+        ],
+        "goal_cad_xy": [
+          9.025,
+          -3.775
+        ]
+      },
+      "holdout_goal_4": {
+        "spawn_cad_xy": [
+          -5.775,
+          -1.525
+        ],
+        "goal_cad_xy": [
+          4.55,
+          2.05
+        ]
+      },
+      "holdout_goal_5": {
+        "spawn_cad_xy": [
+          7.625,
+          6.225
+        ],
+        "goal_cad_xy": [
+          -8.925,
+          -0.825
+        ]
+      }
+    }
+  },
+  "collector_config": {
+    "task": "fly_ramp_to_underpass_navigation",
+    "height_m": null,
+    "run_id": "official_ppo_live_resume_two_20261116",
+    "sample_policy": true,
+    "sensor_package": "low_front",
+    "forward_brake": false,
+    "start_yaw_offset_deg": 0.0,
+    "wave_friction": 0.8,
+    "wave_from_full_entry": false,
+    "wave_course_control": false,
+    "wave_v23_heading_hold": false,
+    "wave_fixed_leg_m": null,
+    "wave_base_leg_m": 0.235,
+    "disturbance_seed": null
+  },
+  "route_choice": true,
+  "steering_owner": "local_path_tracker",
+  "shelf_descent": "normal_assisted_hop",
+  "shelf_min_release_speed_m_s": 0.8,
+  "shelf_ballistic_rise_target_m": 0.025,
+  "goal_cases": [
+    {
+      "spawn_cad_xy": [
+        7.675,
+        -4.625
+      ],
+      "goal_cad_xy": [
+        6.475,
+        2.7249999999999996
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        1.225,
+        -2.175
+      ],
+      "goal_cad_xy": [
+        -9.825,
+        5.425
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -10.301,
+        7.1616
+      ],
+      "goal_cad_xy": [
+        10.0828,
+        -2.1909
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -10.3252,
+        7.4334
+      ],
+      "goal_cad_xy": [
+        10.3381,
+        -1.9971
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        7.775,
+        -4.625
+      ],
+      "goal_cad_xy": [
+        6.525,
+        2.825000000000001
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        1.325,
+        -2.275
+      ],
+      "goal_cad_xy": [
+        -9.725,
+        5.425
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -10.225,
+        7.275
+      ],
+      "goal_cad_xy": [
+        10.175,
+        -2.125
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -10.375,
+        7.375
+      ],
+      "goal_cad_xy": [
+        10.375,
+        -2.025
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -3.575,
+        0.525
+      ],
+      "goal_cad_xy": [
+        9.475,
+        -3.925
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        8.975,
+        -3.725
+      ],
+      "goal_cad_xy": [
+        -3.475,
+        0.725
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -2.1288,
+        -5.3369
+      ],
+      "goal_cad_xy": [
+        2.5,
+        -5.3312
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -2.5937,
+        -5.4008
+      ],
+      "goal_cad_xy": [
+        2.6,
+        -5.3933
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -9.3703,
+        -4.9454
+      ],
+      "goal_cad_xy": [
+        -5.6438,
+        -4.7299
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -1.32,
+        -2.69
+      ],
+      "goal_cad_xy": [
+        4.46,
+        2.08
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -5.66,
+        -1.3
+      ],
+      "goal_cad_xy": [
+        4.47,
+        2.12
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        1.4354,
+        -5.4832
+      ],
+      "goal_cad_xy": [
+        0.2891,
+        -4.3152
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        12.125,
+        5.925
+      ],
+      "goal_cad_xy": [
+        -2.675,
+        -2.975
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -2.525,
+        -2.825
+      ],
+      "goal_cad_xy": [
+        -6.324999999999999,
+        5.625
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        6.275,
+        -4.025
+      ],
+      "goal_cad_xy": [
+        0.275,
+        4.425
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -3.975,
+        -1.975
+      ],
+      "goal_cad_xy": [
+        7.025,
+        -4.375
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        9.575,
+        3.875
+      ],
+      "goal_cad_xy": [
+        -1.375,
+        -1.525
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        -10.775,
+        -3.325
+      ],
+      "goal_cad_xy": [
+        13.575,
+        0.525
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        13.175,
+        3.425
+      ],
+      "goal_cad_xy": [
+        8.275,
+        -0.275
+      ]
+    },
+    {
+      "spawn_cad_xy": [
+        0.425,
+        -2.925
+      ],
+      "goal_cad_xy": [
+        11.975,
+        2.975
+      ]
+    }
+  ],
+  "goal_seed": 20261130,
+  "planner_objective": "minimum candidate path length in horizontal CAD metres",
+  "threshold_straighten_rate_at_10_deg_rad_s": [
+    0.6,
+    1.2
+  ],
+  "threshold_straighten_rate_proposal_rad_s": 1.0,
+  "critical_decision_weight": 16,
+  "training_collision_map": "compact_v2",
+  "comparison_collision_map": "v10",
+  "speed_head_scale": 3.0,
+  "reward_contract": {
+    "version": "full_route_fast_success_b8",
+    "gamma_per_second": 0.995,
+    "lambda_per_second": 0.95,
+    "reference_s": 0.1,
+    "time_cost_per_s": 0.9,
+    "positive_work_cost_per_J": 0.0025,
+    "accepted_skill_switch_cost": 0.01,
+    "success_bonus": 30.0,
+    "failure_bonus": -45.0
+  },
+  "start_checkpoint": "models/batch8_initial.pt",
+  "source_training_checkpoint_sha256": "6d1c14315253c96a7a1aca8fae8a267b9800ee8b3fae64707163be6d71d2f472",
+  "training_attempts": 24,
+  "trained_policy_sha256": "6bc70c4910104216f54aceb90057c8b8a21046b0a8c995f125e370d7f2840fc8",
+  "initial_policy_sha256": "0c58f816381e426e2769ca4945d1df48112286b544f88bb245e972dd1b265ce4",
+  "start_checkpoint_sha256": "341b257f28523a09a391353b4996a310599a253b9426163b49446889c77e4d0a"
+}

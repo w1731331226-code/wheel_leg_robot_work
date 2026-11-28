@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "user_decision_date": "2026-11-14",
+  "map": "Complete official2026 RMUC CAD, scale1:1; task deletion never removes source geometry.",
+  "required_tasks": [
+    "official_low_clearance_passage",
+    "official_incline_ascent_descent",
+    "official_low_threshold_traversal",
+    "official_high_obstacle_platform",
+    "official_fly_ramp",
+    "continuous_multi_skill_traversal",
+    "consecutive_jumps",
+    "forward_leg_braking",
+    "official_undulating_road_navigation"
+  ],
+  "retired_tasks": [
+    "artificial_150mm_bottomless_gap",
+    "standalone_detour_task",
+    "gap_jump_vs_detour_benchmark",
+    "5m_extra_detour_acceptance",
+    "mandatory_43_degree_slope",
+    "multi_step_staircase"
+  ],
+  "fly_ramp": {
+    "required": true,
+    "source_figure": "4-38",
+    "source_pdf_page": 63,
+    "ramp_angle_deg": 17,
+    "base_separation_m": 0.65,
+    "actual_flight_span_pending_CAD_check": false,
+    "crest_to_far_road_m": 0.650128,
+    "nose_to_far_road_m": 0.595099,
+    "source": "../../../work/official_navigation_20261114/fly_ramp_wheel_tracks.json",
+    "actual_robot_flight_verified": false
+  },
+  "historical_results_rescored": false,
+  "official_task_execution_ready": false,
+  "required_success_rate": 0.75,
+  "evaluate_full_time_and_continuity": true,
+  "perception": {
+    "static_prior": "official_CAD_prior",
+    "map_file": "wheelleg_warp/research/robomaster_2026_official/terrain_prior.npz",
+    "provider": "wheelleg_warp.autonomy.known_field_lidar_map.KnownFieldLidarMap",
+    "preload_global_terrain": true,
+    "dedicated_observation_actions": false,
+    "fixed_observation_backtrack": false,
+    "motion_preparation_and_motor_limits_preserved": true,
+    "lidar_updates_while_moving": true,
+    "prior_is_not_fresh_sensor_measurement": true,
+    "executor_integration_complete": false,
+    "executor_class": "wheelleg_warp.autonomy.known_field_jump.KnownFieldJump",
+    "support_provider": "wheelleg_warp.autonomy.known_field_support.KnownFieldSupport",
+    "mapped_preparation_states": [
+      "APPROACH",
+      "EXECUTE",
+      "DONE"
+    ],
+    "planner_support_interface_connected": true,
+    "takeoff_posture": "Use measured virtual leg lengths; contract legs above 180 mm while approaching, then thrust at the launch location. No fixed entry pose or stored flight trajectory.",
+    "fly_ramp_yaw_tolerance_deg": 5,
+    "actual_mapped_jump_verified": false,
+    "previous_controller_jump_evidence": "navigation_runs/raised_road_platform_range_v4_20261115/task_assessment_20261115.json"
+  },
+  "navigation_task_design": {
+    "exclude_required_terrain": [
+      "43_degree_slope",
+      "multi_step_staircase"
+    ],
+    "retain_excluded_geometry": true,
+    "task_form": "Start-to-goal navigation through suitable original-map terrain with autonomous skill transitions",
+    "route_targets": [
+      "low_clearance_passage",
+      "official_accessible_ramps",
+      "low_thresholds",
+      "platforms",
+      "official_fly_ramp"
+    ],
+    "waypoints_verified_against_CAD": false,
+    "no_independent_detour_benchmark": true,
+    "CAD_feature_regions_located": true,
+    "physical_routes_qualified": false,
+    "undulating_road_retained": true,
+    "undulating_road_is_not_excluded_staircase": true
+  },
+  "navigation_task_manifest": "wheelleg_warp/research/robomaster_2026_official/NAVIGATION_TASKS.json",
+  "map_simplification": {
+    "manifest": "wheelleg_warp/research/robomaster_2026_official/pruned_details.json",
+    "retained_parts": 1719,
+    "removed_small_details": 5669,
+    "terrain_sample_part_ids_retained": true,
+    "original_CAD_preserved": true
+  },
+  "motion_continuity": {
+    "all_official_routes": true,
+    "allowed_forward_speed_m_s": "nonnegative",
+    "observation_stop_raise_reverse": false,
+    "midroute_straight_waypoints": "pass_through",
+    "bend_policy": "drive while aligning within lateral allowance",
+    "evaluate": [
+      "elapsed physical time",
+      "turning and standstill time",
+      "stop/start transitions",
+      "reverse request samples",
+      "measured backward axle travel"
+    ],
+    "verification": "direct target terrain and continuous route trials"
+  }
+}

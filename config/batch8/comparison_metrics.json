@@ -1,0 +1,169 @@
+{
+  "success_counts": {
+    "rule": 4,
+    "initial": 3,
+    "trained": 5
+  },
+  "denominator": 5,
+  "three_way": {
+    "goals": [
+      "holdout_goal_3",
+      "holdout_goal_4",
+      "holdout_goal_5"
+    ],
+    "mean": {
+      "rule": {
+        "physical_s": 27.396833333342908,
+        "positive_work_J": 277.86667884602906
+      },
+      "initial": {
+        "physical_s": 25.12066666667147,
+        "positive_work_J": 268.3171739436427
+      },
+      "trained": {
+        "physical_s": 28.63150000002049,
+        "positive_work_J": 266.5134910173685
+      }
+    }
+  },
+  "trained_vs_rule": {
+    "goals": [
+      "holdout_goal_2",
+      "holdout_goal_3",
+      "holdout_goal_4",
+      "holdout_goal_5"
+    ],
+    "mean": {
+      "rule": {
+        "physical_s": 31.472500000013838,
+        "positive_work_J": 312.76996389577727
+      },
+      "trained": {
+        "physical_s": 33.26937500002619,
+        "positive_work_J": 303.4300226291409
+      }
+    }
+  },
+  "trained_vs_initial": {
+    "goals": [
+      "holdout_goal_3",
+      "holdout_goal_4",
+      "holdout_goal_5"
+    ],
+    "mean": {
+      "initial": {
+        "physical_s": 25.12066666667147,
+        "positive_work_J": 268.3171739436427
+      },
+      "trained": {
+        "physical_s": 28.63150000002049,
+        "positive_work_J": 266.5134910173685
+      }
+    }
+  },
+  "all_results": {
+    "holdout_goal_1": {
+      "rule": {
+        "success": false,
+        "physical_s": 34.25749999998155,
+        "positive_work_J": 415.28041390858044,
+        "reason": "estimated_goal_recovered"
+      },
+      "initial": {
+        "success": false,
+        "physical_s": 30.868999999973408,
+        "positive_work_J": 300.4371646861634,
+        "reason": "missed_mapped_takeoff_window"
+      },
+      "trained": {
+        "success": true,
+        "physical_s": 34.67449999998354,
+        "positive_work_J": 382.440260166654,
+        "reason": "estimated_goal_recovered"
+      }
+    },
+    "holdout_goal_2": {
+      "rule": {
+        "success": true,
+        "physical_s": 43.69950000002663,
+        "positive_work_J": 417.47981904502177,
+        "reason": "estimated_goal_recovered"
+      },
+      "initial": {
+        "success": false,
+        "physical_s": 40.63250000001199,
+        "positive_work_J": 310.5392541828082,
+        "reason": "missed_mapped_takeoff_window"
+      },
+      "trained": {
+        "success": true,
+        "physical_s": 47.183000000043265,
+        "positive_work_J": 414.17961746445826,
+        "reason": "estimated_goal_recovered"
+      }
+    },
+    "holdout_goal_3": {
+      "rule": {
+        "success": true,
+        "physical_s": 14.987500000006825,
+        "positive_work_J": 254.1188738850849,
+        "reason": "estimated_goal_recovered"
+      },
+      "initial": {
+        "success": true,
+        "physical_s": 11.75050000000287,
+        "positive_work_J": 215.49568462036177,
+        "reason": "estimated_goal_recovered"
+      },
+      "trained": {
+        "success": true,
+        "physical_s": 11.392500000002432,
+        "positive_work_J": 213.2185072138812,
+        "reason": "estimated_goal_recovered"
+      }
+    },
+    "holdout_goal_4": {
+      "rule": {
+        "success": true,
+        "physical_s": 22.842999999992113,
+        "positive_work_J": 254.9899436111412,
+        "reason": "estimated_goal_recovered"
+      },
+      "initial": {
+        "success": true,
+        "physical_s": 21.885999999994343,
+        "positive_work_J": 276.42097010815354,
+        "reason": "estimated_goal_recovered"
+      },
+      "trained": {
+        "success": true,
+        "physical_s": 22.519999999992866,
+        "positive_work_J": 261.2049250580282,
+        "reason": "estimated_goal_recovered"
+      }
+    },
+    "holdout_goal_5": {
+      "rule": {
+        "success": true,
+        "physical_s": 44.360000000029785,
+        "positive_work_J": 324.49121904186114,
+        "reason": "estimated_goal_recovered"
+      },
+      "initial": {
+        "success": true,
+        "physical_s": 41.725500000017206,
+        "positive_work_J": 313.03486710241265,
+        "reason": "estimated_goal_recovered"
+      },
+      "trained": {
+        "success": true,
+        "physical_s": 51.98200000006618,
+        "positive_work_J": 325.1170407801961,
+        "reason": "estimated_goal_recovered"
+      }
+    }
+  },
+  "checkpoint_and_shared_controller_hashes_verified": true,
+  "batch_update_count": 24,
+  "eval_updates": 0
+}

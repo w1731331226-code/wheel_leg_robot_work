@@ -1,0 +1,28 @@
+{
+  "amplitude_api_preflight": [
+    {
+      "mode": "obstacle_clearance",
+      "requested_clearance_m": 0.1,
+      "selected_nominal_clearance_m": 0.10185274613466788,
+      "com_vz_limit_m_s": 1.8,
+      "sample_name": "v180",
+      "momentum_roll_rate_rad_s": null
+    },
+    {
+      "mode": "obstacle_clearance",
+      "requested_clearance_m": 0.16999999999999998,
+      "selected_nominal_clearance_m": 0.17170912936031624,
+      "com_vz_limit_m_s": 2.15,
+      "sample_name": "v215",
+      "momentum_roll_rate_rad_s": null
+    },
+    {
+      "mode": "obstacle_clearance",
+      "requested_clearance_m": 0.22,
+      "selected_nominal_clearance_m": 0.2301804097716793,
+      "com_vz_limit_m_s": 2.4,
+      "sample_name": "v240_velocity_only_ground",
+      "momentum_roll_rate_rad_s": null
+    }
+  ]
+}
