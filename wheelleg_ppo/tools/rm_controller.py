@@ -53,6 +53,24 @@ def nominal_design_115():
     return design_controller(model, (.115, sim.L_SQUAT_MIN, sim.L_PREP, sim.L_STAND, sim.L_MAX))
 
 
+def posture_velocity_reference(posture):
+    """Optional commanded rates; measured velocity and old static paths stay intact."""
+    provider = getattr(posture, 'velocity_reference', None)
+    if provider is None:
+        return np.zeros(2), 0.0
+    if not callable(provider):
+        raise ValueError('Posture velocity reference must be callable')
+    try:
+        lengths, roll = provider()
+        lengths, roll = np.asarray(lengths, dtype=float), np.asarray(roll)
+        if (lengths.shape != (2,) or roll.ndim != 0 or roll.dtype.kind not in 'fiu'
+                or not np.isfinite(lengths).all() or not np.isfinite(roll)):
+            raise ValueError('Finite two leg rates and scalar roll rate required')
+        return lengths.copy(), float(roll)
+    except (TypeError, ValueError) as error:
+        raise ValueError('Invalid posture velocity reference') from error
+
+
 class SixStateController:
     def __init__(self, model, design=None):
         self.heights, self.table, self.mass_scale, timestep = nominal_design() if design is None else design
@@ -66,22 +84,29 @@ class SixStateController:
         self.wheel_actuators = [model.actuator(n).id for n in ('motor_wheelL', 'motor_wheelR')]
         self.stop_xy = None
 
+    def design_at_length(self, length):
+        index = int(np.clip(np.searchsorted(self.heights, length) - 1, 0, len(self.heights) - 2))
+        ratio = float(np.clip((length - self.heights[index]) /
+                              (self.heights[index + 1] - self.heights[index]), 0, 1))
+        return [(1 - ratio)*a + ratio*b for a, b in zip(self.table[index], self.table[index+1])]
+
     def apply(self, model, data, state):
         """在原状态机完成计算后替换地面共模，保留其 roll/yaw 差模和跳跃控制。"""
         if state.jp not in ('DRIVE', 'LAND'):
             self.stop_xy = None
             return
+        posture = getattr(state, 'ground_posture', None)
+        target_rates, target_roll_rate = posture_velocity_reference(posture)
+        moving_reference = bool(np.any(target_rates) or target_roll_rate != 0.)
+        if moving_reference and state.jp != 'DRIVE':
+            raise ValueError('Moving posture rates require explicit ground DRIVE')
         q, dq = data.qpos[self.qadr], data.qvel[self.vadr]
         legs = [leg_kinematics(q[i], dq[i]) for i in range(2)]
         lengths = np.array([np.linalg.norm(leg[0]) for leg in legs])
         rates = np.array([leg[3][:, 0] @ dq[i] for i, leg in enumerate(legs)])
         angle_rates = np.array([leg[3][:, 1] @ dq[i] for i, leg in enumerate(legs)])
         length = float(np.mean(lengths))
-        index = int(np.clip(np.searchsorted(self.heights, length) - 1, 0, len(self.heights) - 2))
-        ratio = float(np.clip((length - self.heights[index]) /
-                              (self.heights[index + 1] - self.heights[index]), 0, 1))
-        gain, feedforward, theta_eq = [(1 - ratio) * a + ratio * b
-                                      for a, b in zip(self.table[index], self.table[index + 1])]
+        gain, feedforward, theta_eq = self.design_at_length(length)
         roll, pitch, yaw = sim.euler(data)
         pitch_rate = float(data.sensor('body_gyro').data[1])
         theta = np.mean([math.atan2(leg[0][1], leg[0][0]) for leg in legs]) + math.pi / 2 - pitch
@@ -92,22 +117,66 @@ class SixStateController:
             self.stop_xy = data.qpos[:2].copy()
         position_error = (0.0 if self.stop_xy is None else
                           sim.forward_component(data.qpos[:2] - self.stop_xy, yaw))
+        if state.jp == 'DRIVE' and getattr(state, 'rolling_uneven_surface', False):
+            position_error -= getattr(state, 'wave_climb_lead_m', 0.)
+        grade_torque = getattr(state, 'fly_ramp_drive_torque', 0.) if state.jp == 'DRIVE' else 0.
+        if grade_torque:
+            # A sustained ramp shifts equilibrium; a short wave only changes wheel drive.
+            weight = self.mass_scale * sim.hw.BASELINE_MASS * abs(model.opt.gravity[2])
+            theta_eq -= math.asin(np.clip(2.*grade_torque/(weight*length), -1., 1.))
         state6 = np.array([theta - theta_eq, np.mean(angle_rates) - pitch_rate,
                            position_error, velocity - state.cmd_vel, pitch, pitch_rate])
         wheel, hub = feedforward[:2] - gain @ state6
-        offset = np.clip(sim.KP_R * roll + sim.KD_R * state.rw_f, -0.035, 0.035)
+        wheel += grade_torque
+        if state.jp == 'DRIVE':
+            wheel += getattr(state, 'wave_drive_torque', 0.)
+        roll_error = roll if posture is None else roll-posture.roll_rad
+        targets = state.L_cur if posture is None else posture.lengths_m
+        roll_rate_error = state.rw_f-target_roll_rate if moving_reference else state.rw_f
+        radial_rate_error = rates-target_rates if moving_reference else rates
+        offset = np.clip(sim.KP_R * roll_error + sim.KD_R * roll_rate_error, -0.035, 0.035)
         force = feedforward[2] + self.mass_scale * (
-            sim.KP_LEG * (state.L_cur + np.array([offset, -offset]) - lengths)
-            - sim.KD_LEG * rates)
-        # 使用当前关节构型执行 VMC；15 状态模型只在离线建模中出现。
-        virtual = np.array([np.linalg.solve(leg[3], data.ctrl[self.hip_actuators[i]])
-                            for i, leg in enumerate(legs)])
-        # 分腿径向阻抗抑制落地后的相对伸缩；平均腿速反馈不提供差动阻尼。
+            sim.KP_LEG * (targets + np.array([offset, -offset]) - lengths)
+            - sim.KD_LEG * radial_rate_error)
+        height_reference = getattr(state, 'wave_height_reference', None)
+        if height_reference is not None:
+            mapped, heights, vertical_rates, vertical_axis, gyro = height_reference
+            for side in np.flatnonzero(mapped):
+                point, speed, _, _ = legs[side]
+                arm = np.array([point[0], 0., point[1]])
+                height = -(vertical_axis @ arm)
+                height_rate = -(vertical_axis @ (np.cross(gyro, arm) + [speed[0], 0., speed[1]]))
+                # Bound the impact transient; the spring and gravity terms still support the chassis.
+                damper = np.clip(self.mass_scale*sim.KD_LEG*(vertical_rates[side]-height_rate),
+                                 -feedforward[2], feedforward[2])
+                roll_offset = offset if side == 0 else -offset
+                force[side] = feedforward[2] + self.mass_scale*sim.KP_LEG*(heights[side]+roll_offset-height) + damper
+        unloaded = getattr(state, 'wave_unloaded', None) if state.jp == 'DRIVE' else None
+        if unloaded is None:
+            virtual = np.array([np.linalg.solve(leg[3], data.ctrl[self.hip_actuators[i]])
+                                for i, leg in enumerate(legs)])
+            virtual[:, 1] += hub - virtual[:, 1].mean()
+        else:
+            # Shared chassis state, independent length scheduling and swing feedback.
+            virtual = np.empty((2, 2))
+            wheel = np.zeros(2)
+            for side, leg in enumerate(legs):
+                side_gain, side_feed, side_eq = self.design_at_length(lengths[side])
+                angle = math.atan2(leg[0][0], -leg[0][1])-pitch
+                swing = np.array([angle, angle_rates[side]-pitch_rate])
+                if unloaded[side]:
+                    virtual[side, 1] = -side_gain[1,:2] @ swing
+                else:
+                    side_state = state6.copy()
+                    side_state[:2] = swing - [side_eq, 0.]
+                    wheel[side], virtual[side, 1] = side_feed[:2] - side_gain @ side_state
+                    wheel[side] += state.wave_drive_torque
         virtual[:, 0] = force
-        virtual[:, 1] += hub - virtual[:, 1].mean()
         for i, leg in enumerate(legs):
             data.ctrl[self.hip_actuators[i]] = leg[3] @ virtual[i]
         # 旧 DRIVE 输出还混有低速轮阻尼及质量缩放；不能把它们当作纯航向差矩继承。
-        data.ctrl[self.wheel_actuators] = [wheel + state.yaw_torque, wheel - state.yaw_torque]
+        if unloaded is None:
+            wheel = [wheel + state.yaw_torque, wheel - state.yaw_torque]
+        data.ctrl[self.wheel_actuators] = wheel
         data.ctrl[:] = np.clip(data.ctrl, model.actuator_ctrlrange[:, 0],
                                model.actuator_ctrlrange[:, 1])

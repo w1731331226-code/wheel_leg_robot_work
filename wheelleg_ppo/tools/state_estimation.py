@@ -32,6 +32,14 @@ def leg_kinematics(q, dq):
     return leg, dc, parent_rate, (polar @ jac).T
 
 
+def vertical_wheel_support(leg, jac, transmitted_torque, vertical_xz, axle_specific_z, wheel_mass):
+    """Project virtual leg effort and axle specific acceleration onto world vertical."""
+    radial, hub = np.linalg.solve(jac, transmitted_torque)
+    length = np.linalg.norm(leg)
+    leg_force = radial*leg/length + hub*np.array([-leg[1], leg[0]])/length**2
+    return wheel_mass*axle_specific_z - vertical_xz @ leg_force
+
+
 class Estimator:
     def __init__(self, mass, radius, track_width, wheel_mass=0.0, *,
                  hip_inertia=0.0, hip_damping=0.0, max_leg_rate=1.0):
@@ -93,13 +101,8 @@ class Estimator:
                 axle_acc += (relative - self.previous_relative_velocity[side]) / dt
             transmitted_torque = (hip_torque[side] - self.hip_inertia * joint_acceleration[side]
                                   - self.hip_damping * dq[side])
-            radial, hub = np.linalg.solve(jac, transmitted_torque)
-            length = np.linalg.norm(leg)
-            leg_force = radial * leg / length + hub * np.array([-leg[1], leg[0]]) / length**2
-            # 与开源支持力式一致：虚拟腿力投影 + 轮总成竖直惯性/重力。
-            # ponytail: 尚省略连杆惯性/摩擦；动态残差不过门时补齐模型，不用命令力假装接触。
-            force = (-self.rotation.apply([leg_force[0], 0, leg_force[1]])[2]
-                     + self.wheel_mass * (axle_acc[2] + 9.81))
+            force = vertical_wheel_support(leg, jac, transmitted_torque, self.rotation.as_matrix()[2,[0,2]],
+                                           axle_acc[2]+9.81, self.wheel_mass)
             self.support[side] += (force - self.support[side]) * (1 - math.exp(-dt / 0.01))
             threshold = (0.08 if self.contact[side] else 0.15) * self.mass * 9.81 / 2
             # 卸载立即禁止轮速更新，避免低通滤波把已离地的支撑力拖入腾空期。

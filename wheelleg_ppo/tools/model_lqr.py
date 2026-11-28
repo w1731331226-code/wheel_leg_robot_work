@@ -62,7 +62,10 @@ def equilibrium(model, height, *, min_height=sim.L_SQUAT_MIN):
     passive_a = math.atan2(avec[1], avec[0]) - math.atan2(*(cpos-bpos)[::-1]) - alpha
     passive_c = math.atan2(cvec[1], cvec[0]) - math.atan2(*(cpos-dpos)[::-1]) - beta
     data.qpos[qa] = data.qpos[qb] = [alpha, passive_a, beta, passive_c]
-    data.qpos[2] = height + model.geom_size[model.geom('wheel_collide_L').id, 0]
+    # Compiled mesh bounds can reorder axes;place the actual wheel surface on the plane.
+    mujoco.mj_forward(model, data)
+    data.qpos[2] -= mujoco.mj_geomDistance(model, data, model.geom('wheel_collide_L').id,
+                                         model.geom('floor').id, 1.0, None)
     hip = sim.vmc(alpha, beta, sum(model.body_mass)*9.81/2, 0, False)
     data.ctrl[:] = inputs @ np.r_[0, hip]
     initial = np.r_[data.qpos[2], sim.euler(data)[1], data.qpos[qa],
@@ -98,8 +101,8 @@ def equilibrium(model, height, *, min_height=sim.L_SQUAT_MIN):
         raise RuntimeError('平衡点超过执行器力矩上限')
     wheels = {model.geom(n).id for n in ('wheel_collide_L', 'wheel_collide_R')}
     floor = model.geom('floor').id
-    pairs = [{c.geom1, c.geom2} for c in data.contact]
-    if len(pairs) != 2 or not all({wheel, floor} in pairs for wheel in wheels):
+    pairs = {frozenset((int(c.geom1), int(c.geom2))) for c in data.contact}
+    if pairs != {frozenset((wheel, floor)) for wheel in wheels}:
         raise RuntimeError('平衡点必须仅有左右轮与平地接触')
     return data
 

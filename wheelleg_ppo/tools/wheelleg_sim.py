@@ -250,7 +250,7 @@ def wheel_contact(m, d):
     return False
 
 
-def vmc(qa, qb, F_leg, T_hub, vert):
+def vmc(qa, qb, F_leg, T_hub, vert, forward_force=0.):
     """VMC: F_leg(沿腿/竖直) + T_hub(轮毂力矩) -> 髋力矩 (数值雅可比)"""
     eps = 1e-6
 
@@ -271,7 +271,7 @@ def vmc(qa, qb, F_leg, T_hub, vert):
     J10 = (z1 - z2) / (2 * eps)
     J01 = (x3 - x4) / (2 * eps)
     J11 = (z3 - z4) / (2 * eps)
-    Fx = 0.0 if vert else F_leg * ux       # 竖直推力: 无水平分量 (防起跳前倾注入)
+    Fx = forward_force if vert else F_leg * ux       # 竖直推力: 无水平分量 (防起跳前倾注入)
     Fz = -F_leg if vert else F_leg * uz
     ta = J00 * Fx + J10 * Fz
     tb = J01 * Fx + J11 * Fz
@@ -282,6 +282,39 @@ def vmc(qa, qb, F_leg, T_hub, vert):
     gth_a = (th_at(qa + eps, qb) - th_at(qa - eps, qb)) / (2 * eps)
     gth_b = (th_at(qa, qb + eps) - th_at(qa, qb - eps)) / (2 * eps)
     return ta + T_hub * gth_a, tb + T_hub * gth_b
+
+
+def ramp_push_scale(length, extension_rate):
+    # Around release the legs can still extend at 5 m/s. Taper before the last 6 cm of stroke.
+    projected = length + .018 * max(0., extension_rate)
+    return float(np.clip((L_MAX - .025 - projected) / .060, 0., 1.))
+
+
+def ramp_landing_weight(time_to_contact, pitch, pitch_rate):
+    time_weight = float(np.clip(1. - time_to_contact/.12, 0., 1.))
+    predicted_pitch = pitch + time_to_contact*pitch_rate
+    # Give a settling chassis progressively more wheel-speed authority on descent.
+    attitude_weight = 1. / (1. + (predicted_pitch/PLATFORM_PITCH_LIMIT)**2)
+    if pitch*pitch_rate > 0. and abs(predicted_pitch) >= PLATFORM_PITCH_LIMIT:
+        return 0.
+    return time_weight*attitude_weight
+
+
+def wheel_speed_match_torque(rates, match_rates):
+    rated_rate = hw.MOTOR_RATED_RPM * math.pi / 30.
+    return .045*(np.clip(match_rates, -rated_rate, rated_rate)-rates)
+
+
+def ramp_air_wheel_torques(attitude_torque, rates, match_rates, blend, damping, motor_limits):
+    """Allocate the two wheels' net pitch torque within their current motor envelopes."""
+    desired = (1.-blend)*attitude_torque + blend*wheel_speed_match_torque(rates, match_rates)
+    drag = damping*rates
+    lower, upper = -motor_limits-drag, motor_limits-drag
+    total = float(np.clip(desired.sum(), lower.sum(), upper.sum()))
+    # Preserve common pitch torque if one wheel has less headroom than the other.
+    left = np.clip(.5*(total+desired[0]-desired[1]),
+                   max(lower[0], total-upper[1]), min(upper[0], total-lower[1]))
+    return np.array([left, total-left]) + drag
 
 
 def lqr6_output(state, gain=K6_GAIN):
@@ -295,6 +328,10 @@ def lqr6_output(state, gain=K6_GAIN):
 # =========================================================================
 def control(m, d, st, residual=None):
     dt = m.opt.timestep
+    ramp_pitch_control = getattr(st, 'fly_ramp_pitch_control', False)
+    ground_posture = getattr(st, 'ground_posture', None)
+    if ground_posture is not None:
+        ground_posture.validate_for(st)
     prior_peak_times = st.motor_peak_t.copy()
     st.boot_t += dt
     mass_scale = hw.DESIGN_MASS / hw.BASELINE_MASS if st.hardware else 1.0
@@ -335,7 +372,7 @@ def control(m, d, st, residual=None):
     vel_cmd_raw = st.cmd_vel
     static_post_jump = (st.jp_takeoff_z > 0.0 and abs(st.jp_v_keep) < 0.05
                         and abs(vel_cmd_raw) < 0.01 and abs(st.cmd_turn) < 0.01)
-    if st.jp == 'DRIVE' and abs(st.cmd_turn) > 0.01:
+    if st.jp == 'DRIVE' and abs(st.cmd_turn) > 0.01 and not getattr(st, 'freeze_mapped_heading', False):
         st.yaw_target = yaw       # 仅在主动转向时更新航向，跳跃不得逐次锁入漂移
     yaw_error = math.atan2(math.sin(yaw - st.yaw_target), math.cos(yaw - st.yaw_target))
     if abs(vel_cmd_raw) >= 0.01:
@@ -423,7 +460,14 @@ def control(m, d, st, residual=None):
                      and abs(qbL - qbR) < (0.005 if dynamic_jump else JUMP_SYNC_Q_TOL)
                      and abs(qdaL - qdaR) < (0.05 if dynamic_jump else JUMP_SYNC_QD_TOL)
                      and abs(qdbL - qdbR) < (0.05 if dynamic_jump else JUMP_SYNC_QD_TOL))
-    jump_ready = (balance_ready and abs(L - prep_L) < 0.003
+    mapped_checks = getattr(residual, 'mapped_ramp_readiness', None)
+    ramp_ready = mapped_checks(st, rL, rR, roll, pitch, yaw) if mapped_checks is not None else None
+    if ramp_ready is not None:
+        # Lower while rolling on real bilateral support; check the landing corridor again at release.
+        balance_ready, release_ready = ramp_ready
+    else:
+        release_ready = True
+    jump_ready = (balance_ready and release_ready and abs(L - prep_L) < 0.003
                   and abs(st.legd_f) < (0.05 if dynamic_jump else 0.02))
     ready_hold = 0.05 if dynamic_jump else JUMP_READY_HOLD
     if st.jp_pending:
@@ -471,10 +515,14 @@ def control(m, d, st, residual=None):
     elif st.jp == 'JUMP':
         vz = d.qvel[2]
         # 轮子真实离地后立即结束蹬地，避免空中继续伸腿造成反复触地。
-        if airborne and vz > 0.20 and jp_el > 0.02:
+        # An explicitly enabled classic momentum guard may end thrust before
+        # contact loss; FLY is a control phase, never proof of physical flight.
+        if (airborne or bool(getattr(d, 'thrust_stop_requested', False))) and vz > 0.20 and jp_el > 0.02:
             st.jp, st.jp_t0 = 'FLY', st.boot_t
             st.jp_qa_lock = qaL
             st.jp_qb_lock = qbL
+            if ramp_pitch_control:
+                st.ramp_right_lock = (qaR, qbR)
             com_z = float(d.subtree_com[m.body('chassis').id, 2])
             st.jp_takeoff_z = com_z
             st.jp_peak_z = com_z
@@ -483,6 +531,8 @@ def control(m, d, st, residual=None):
             st.jp, st.jp_t0 = 'FLY', st.boot_t
             st.jp_qa_lock = qaL
             st.jp_qb_lock = qbL
+            if ramp_pitch_control:
+                st.ramp_right_lock = (qaR, qbR)
             com_z = float(d.subtree_com[m.body('chassis').id, 2])
             st.jp_takeoff_z = com_z
             st.jp_peak_z = com_z
@@ -529,9 +579,13 @@ def control(m, d, st, residual=None):
         L_target = prep_L if st.jp_preparing else st.jp_L_keep
     elif drive_recovery:
         L_target = st.jp_L_keep
+    elif ground_posture is not None:
+        ground_posture.advance(dt)
+        L_target = st.L_cur = float(ground_posture.lengths_m.mean())
     else:
         L_target = min(L_MAX, max(L_SQUAT_MIN, L_STAND + st.leg_ref))
-    leg_rate = 0.35 if jump_active else (PREP_LEG_RATE if st.jp_pending else 0.025)
+    prep_rate = PREP_LEG_RATE if ramp_ready is None else residual.mapped_preparation_rate_m_s
+    leg_rate = 0.35 if jump_active else (prep_rate if st.jp_pending else 0.025)
     if st.L_cur < L_target:
         st.L_cur = min(L_target, st.L_cur + leg_rate * dt)
     else:
@@ -580,12 +634,24 @@ def control(m, d, st, residual=None):
         F_R = max(-force_limit, min(force_limit, mass_scale * (
             KP_LEG * (st.L_cur - dL - hgt) - KD_LEG * st.legd_f * math.cos(th)) + grav))
 
+    if ramp_pitch_control and st.jp == 'JUMP':
+        F_L *= ramp_push_scale(rL['leg_len'], st.ramp_extension_rates[0])
+        F_R *= ramp_push_scale(rR['leg_len'], st.ramp_extension_rates[1])
+    elif ramp_pitch_control and st.jp == 'FLY':
+        F_L, F_R = [-min(120., 16.*max(0., rate)) for rate in st.ramp_extension_rates]
+
     if st.jp == 'FLY':
         qa_ref, qb_ref = st.jp_qa_lock, st.jp_qb_lock
     elif st.jp == 'JUMP':
         qa_ref, qb_ref = ik(L_JUMP)   # 固定站姿角 (kp_q 直接拉腿伸直, 防追 L_cur 稀释推力)
     else:
         qa_ref, qb_ref = ik(st.L_cur)
+    qa_ref_R, qb_ref_R = qa_ref, qb_ref
+    if ramp_pitch_control and st.jp == 'FLY':
+        qa_ref_R, qb_ref_R = st.ramp_right_lock
+    if ground_posture is not None:
+        qa_ref, qb_ref = ik(ground_posture.lengths_m[0])
+        qa_ref_R, qb_ref_R = ik(ground_posture.lengths_m[1])
 
     # ---------- 速度摆 th_cmd ----------
     vel_cmd = vel_cmd_raw
@@ -637,6 +703,11 @@ def control(m, d, st, residual=None):
     elif st.jp == 'JUMP':
         # 蹬地大推力中只混入小幅髋姿态阻尼；下方力矩向量整体缩放保持竖直方向。
         T_hub = -KP_HIP_JUMP * pitch - KD_HIP_JUMP * st.pw_f
+        if ramp_pitch_control:
+            pitch_rate = math.cos(roll)*pw - math.sin(roll)*yw
+            # Shift the equivalent thrust line by at most 3 cm as pitch momentum builds.
+            arm_m = float(np.clip(-.024*pitch_rate, -.03, .03))
+            T_hub += .5*(F_L+F_R)*arm_m
     elif st.jp == 'FLY':
         T_hub = 0.0
     elif st.jp == 'LAND':
@@ -674,15 +745,20 @@ def control(m, d, st, residual=None):
     if st.jp == 'JUMP':
         # 蹬地解耦：VMC 生成世界系竖直推力，共模 T_hub 只负责平台水平。
         # 四个髋力矩达到上限时必须按同一比例整体缩放，不能单轴削顶破坏竖直力方向。
-        taL, tbL = vmc(qaL, qbL, F_L, T_hub, True)
-        taR, tbR = vmc(qaR, qbR, F_R, T_hub, True)
+        trim_L = trim_R = 0.
+        if ramp_pitch_control:
+            # Positive foot force reduces the forward ground reaction below the COM.
+            trim_L = float(np.clip(st.ramp_tangent_trim_N, -.3*abs(F_L), .3*abs(F_L)))
+            trim_R = float(np.clip(st.ramp_tangent_trim_N, -.3*abs(F_R), .3*abs(F_R)))
+        taL, tbL = vmc(qaL, qbL, F_L, T_hub, True, trim_L)
+        taR, tbR = vmc(qaR, qbR, F_R, T_hub, True, trim_R)
     else:
         taL, tbL = vmc(qaL, qbL, F_L, T_hub, vert)
         taR, tbR = vmc(qaR, qbR, F_R, T_hub, vert)
         taL += kp_q_eff * (qa_ref - qaL) - kd_q_eff * qdaL
         tbL += kp_q_eff * (qb_ref - qbL) - kd_q_eff * qdbL
-        taR += kp_q_eff * (qa_ref - qaR) - kd_q_eff * qdaR
-        tbR += kp_q_eff * (qb_ref - qbR) - kd_q_eff * qdbR
+        taR += kp_q_eff * (qa_ref_R - qaR) - kd_q_eff * qdaR
+        tbR += kp_q_eff * (qb_ref_R - qbR) - kd_q_eff * qdbR
     if st.jp == 'JUMP':
         raw_peak = max(abs(taL), abs(tbL), abs(taR), abs(tbR), 1e-9)
         push_limit = ((hw.HIP_PEAK_TORQUE if st.hardware else JUMP_HIP_TORQUE_LIM)
@@ -708,6 +784,18 @@ def control(m, d, st, residual=None):
     elif st.jp in ('SQUAT', 'JUMP'):
         tw_jump_lim = TW_SQUAT_LIM if st.jp == 'SQUAT' else TW_JUMP_LIM
         T_w = max(-tw_jump_lim, min(tw_jump_lim, KP_P_JUMP * pitch + KD_P_JUMP * st.pw_f))
+        if getattr(st, 'mapped_ramp_runup', False):
+            # Preserve forward tread motion under the propulsive load at the ramp lip.
+            rate_error = st.jp_cmd_keep / hw.WHEEL_RADIUS - .5*(st.ws1+st.ws2)
+            # Each wheel must also carry the downslope fraction of the intended
+            # vertical reaction as the radial force increases during thrust.
+            grade = getattr(st, 'mapped_forward_grade', 0.)
+            grade_torque = .5*(F_L+F_R)*hw.WHEEL_RADIUS*grade/math.hypot(1.,grade)
+            pitch_trim = 0.
+            if ramp_pitch_control and st.jp == 'JUMP':
+                pitch_trim = 2.*pitch_rate - .5*(trim_L+trim_R)*hw.WHEEL_RADIUS
+            T_w = max(-hw.MOTOR_PEAK_TORQUE, min(hw.MOTOR_PEAK_TORQUE,
+                      KP_P_JUMP*pitch + KD_P_JUMP*st.pw_f + pitch_trim + .10*rate_error + grade_torque))
     elif st.jp == 'LAND':
         if stop_braking and jp_el > 0.12:
             T_w = max(-TW_LAND_LIM, min(TW_LAND_LIM, T_w_stop))
@@ -802,6 +890,12 @@ def control(m, d, st, residual=None):
                 torque, speed, True, prior_peak_times.get(name, 0.0), dt)
         d.ctrl[aid] = torque
     wheel_left, wheel_right = T_w + T_y + T_damp1, T_w - T_y + T_damp2
+    if ramp_pitch_control and st.jp == 'FLY':
+        rates = np.array([ws1, ws2])
+        limits = np.array([hw.torque_limit(float('inf'), rate, False, prior_peak_times[name], dt)[0]
+                           for name, rate in zip(('motor_wheelL', 'motor_wheelR'), rates)])
+        wheel_left, wheel_right = ramp_air_wheel_torques(
+            T_w, rates, st.ramp_matching_rates, st.ramp_landing_blend, st.ramp_wheel_damping, limits)
     if st.hardware and st.jp == 'DRIVE' and abs(vel_cmd_raw) >= 0.01:
         drive_scale = mass_scale * hw.WHEEL_RADIUS / 0.025
         wheel_left, wheel_right = wheel_left * drive_scale, wheel_right * drive_scale
