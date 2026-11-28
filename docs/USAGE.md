@@ -4,6 +4,8 @@
 
 在 Windows 10 或 11 上，推荐使用 WSL2 Ubuntu。首次设置参考[微软 WSL 图形应用指南](https://learn.microsoft.com/en-us/windows/wsl/tutorials/gui-apps)。仓库和场地包解压到 WSL 的 Linux 主目录下，可避免跨 Windows 文件系统频繁读取网格。以下以 Ubuntu 22.04 和 Python 3.10 为例。
 
+完整 v10 场地在本机 Linux 启动检查中约用 3 分钟完成初始化，仿真进程的内存峰值约为 15.6 GiB。WSL2 默认分配 Windows 总内存的一半。主机内存充足时，建议在 WSL 设置中为虚拟机预留约 20 GiB，并重启 WSL 使设置生效。详见[微软 WSL 内存配置](https://learn.microsoft.com/en-us/windows/wsl/wsl-config#main-wsl-settings)。
+
 ```bash
 sudo apt update
 sudo apt install -y git curl zstd python3-venv g++ libgl1 libglfw3 libegl1 \
